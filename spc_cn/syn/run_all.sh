@@ -57,3 +57,30 @@ for sm in 0 1; do
       --report-json rpt/${n}_$st.json | grep -E "mismatch|TOTAL"
   done
 done
+
+# 7. further bit-exact variants (rtl/spc_cn_opt2.v) on ASAP7; see OPT_SPACE_7nm.md
+( cd ../rtl && python3 gen_vectors.py vectors_insm.hex --in-sm >/dev/null &&
+  python3 gen_vectors.py vectors_insm_sm.hex --in-sm --sm >/dev/null &&
+  for c in "0 0 0 0 vectors.hex" "1 0 0 0 vectors.hex" "1 1 0 0 vectors.hex" "1 1 1 0 vectors_insm.hex" \
+           "1 1 0 1 vectors_sm.hex" "1 1 1 1 vectors_insm_sm.hex"; do set -- $c
+    iverilog -g2005 -o /tmp/tb_o2 -P tb_spc_cn.OPT=2 -P tb_spc_cn.MERGE=$1 -P tb_spc_cn.TOURN=$2 \
+      -P tb_spc_cn.IN_SM=$3 -P tb_spc_cn.OUT_SM=$4 -P "tb_spc_cn.VFILE=\"$5\"" \
+      tb_spc_cn.v spc_cn_baseline.v spc_cn_opt.v spc_cn_opt2.v && vvp -n /tmp/tb_o2 | grep -E "PASS|FAIL"
+  done )
+for st in uniform awgn:2.0 awgn:4.0 awgn:6.0; do f=${st/:/_}
+  python3 ../rtl/gen_vectors.py stim/insm_$f.hex --stim $st --per-set 4000 --seed 11 --in-sm >/dev/null
+  python3 ../rtl/gen_vectors.py stim/insm_sm_$f.hex --stim $st --per-set 4000 --seed 11 --in-sm --sm >/dev/null
+done
+./run_synth_opt2.sh libs/asap7_rvt_tt.lib asap7 $PER "m3 0 0 0 0" "m2 0 1 0 0" "tn 0 1 1 0" "tn_insm 0 1 1 1" \
+  "m2_osm 1 1 0 0" "tn_osm 1 1 1 0" "tn_insm_osm 1 1 1 1"
+for v in m3 m2 tn tn_insm m2_osm tn_osm tn_insm_osm; do
+  n=asap7_o2_$v; pre=""
+  case $v in *insm_osm) pre=insm_sm_;; *insm) pre=insm_;; *osm) pre=sm_;; esac
+  echo "== $n"
+  python3 sta.py --json out/$n.json --lib libs/asap7_rvt_ss.lib --period 3.030 --uncert 0.303 \
+    --report-json rpt/sta_${n}_asap7_rvt_ss_u0.303.json | sed -n 2,3p
+  for st in uniform awgn_2.0 awgn_4.0 awgn_6.0; do
+    python3 power_est.py --json out/$n.json --lib libs/asap7_rvt_tt.lib --vectors stim/${pre}$st.hex \
+      --latency 2 --slew 20 --report-json rpt/${n}_$st.json | grep -E "mismatch|TOTAL"
+  done
+done

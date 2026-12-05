@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from spc_poc import N, QW, QMAX, channel, spc_encode, spc_soft_decode  # noqa: E402
 from spc_hw_model import cn_compress, cn_expand_signmag  # noqa: E402
 
+IN_SM = False  # --in-sm: input column as {sign, mag[4:0]} per edge (6 bit), spc_cn_opt2 IN_SM=1
 SM = False   # --sm: expected output in (sign, magnitude) form, as spc_cn_opt OUT_SM=1
 
 LO, HI = -QMAX, QMAX - 1
@@ -44,11 +45,14 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--sm", action="store_true",
                     help="expected column in sign-magnitude form (edge j = {sign, mag[3:0]}) from spc_hw_model")
+    ap.add_argument("--in-sm", action="store_true",
+                    help="input column as {sign, |LLR| (5 bit)} per edge, 6 bit (spc_cn_opt2 IN_SM=1)")
     ap.add_argument("--stim", default=None,
                     help="power stimulus only: 'uniform' or 'awgn:<EbN0 dB>' (--per-set vectors)")
     a = ap.parse_args()
-    global SM
+    global SM, IN_SM
     SM = a.sm
+    IN_SM = a.in_sm
     rng = random.Random(a.seed)
     if a.stim:
         vecs = []
@@ -84,11 +88,21 @@ def expected(v):
     return [(s << (QW - 1)) | m for s, m in sm]
 
 
+def pack_in(vals):
+    if not IN_SM:
+        return pack(vals)
+    w = 0
+    for j, v in enumerate(vals):
+        w |= (((1 if v < 0 else 0) << QW) | abs(v)) << (j * (QW + 1))
+    return w
+
+
 def write(out, vecs):
     hexw = (N * QW + 3) // 4
+    hexi = (N * (QW + 1 if IN_SM else QW) + 3) // 4
     with open(out, "w") as f:
         for v in vecs:
-            f.write(f"{pack(v):0{hexw}x} {pack(expected(v)):0{hexw}x}\n")
+            f.write(f"{pack_in(v):0{hexi}x} {pack(expected(v)):0{hexw}x}\n")
     print(f"wrote {len(vecs)} vectors to {out}")
 
 

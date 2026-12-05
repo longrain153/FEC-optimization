@@ -1,0 +1,16 @@
+{
+ "cells": 2265,
+ "ffs": 290,
+ "area": 282.31254,
+ "cycles": 3997,
+ "gate_level_mismatches": 0,
+ "avg_net_activity": 0.35499373492775244,
+ "P_switching_W": 0.00011265392695685629,
+ "P_internal_comb_W": 4.4548939331862416e-05,
+ "P_seq_data_W": 2.393119593808567e-05,
+ "P_clock_W": 7.280315438549992e-05,
+ "P_leakage_W": 1.574689754320867e-07,
+ "P_total_W": 0.0002540946855877364,
+ "voltage": 0.7,
+ "freq": 330000000.0
+}

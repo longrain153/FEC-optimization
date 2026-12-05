@@ -14,7 +14,7 @@ import random
 import sys
 
 from spc_poc import N, QMAX, qu, spc_soft_decode
-from spc_hw_model import hw_hard_decision, hw_soft_decode, tree_2min
+from spc_hw_model import BIG, hw_hard_decision, hw_soft_decode, merge, merge2, tournament_2min, tree_2min
 
 LO, HI = -QMAX, QMAX - 1   # [-16, 15]
 
@@ -33,6 +33,23 @@ def check(llr, tag):
     if gd != hw_hard_decision(llr):
         print(f"HARD-DECISION MISMATCH [{tag}]  llr={llr}")
         sys.exit(1)
+    # alternative 2-min structures (rtl/spc_cn_opt2.v) must give the same state
+    mag = [abs(x) for x in llr]
+    ref = tree_2min(mag)
+    if tournament_2min(mag) != ref or tree_2min_with(merge2, mag) != ref:
+        print(f"2-MIN STRUCTURE MISMATCH [{tag}]  llr={llr}  tree={ref}  "
+              f"tournament={tournament_2min(mag)}  merge2={tree_2min_with(merge2, mag)}")
+        sys.exit(1)
+
+
+def tree_2min_with(mrg, mag):
+    nodes = [(m, BIG, i) for i, m in enumerate(mag)]
+    while len(nodes) > 1:
+        nxt = [mrg(nodes[k], nodes[k + 1]) for k in range(0, len(nodes) - 1, 2)]
+        if len(nodes) % 2:
+            nxt.append(nodes[-1])
+        nodes = nxt
+    return nodes[0]
 
 
 def directed():
@@ -51,9 +68,11 @@ def directed():
         check(llr, tag)
     # tie-break: index must be the FIRST occurrence
     assert tree_2min([5, 2, 2, 9])[2] == 1
+    assert tournament_2min([5, 2, 2, 9]) == (2, 2, 1)       # duplicate min1 -> min2 = min1
+    assert tree_2min_with(merge2, [5, 2, 2, 9]) == tree_2min_with(merge, [5, 2, 2, 9])
     # |-16| = 16 really reaches the output
     assert max(abs(x) for x in hw_soft_decode([LO] * (N - 1) + [5])) == 15
-    print(f"directed: {len(cases)} cases + 2 asserts  PASS")
+    print(f"directed: {len(cases)} cases + 4 asserts  PASS")
 
 
 def random_sets(n_vec, rng):

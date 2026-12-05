@@ -5,22 +5,28 @@ module tb_spc_cn;
     parameter N = 29, QW = 5, SEG = 29;
     parameter MAXV = 200000;
     parameter OPT = 0, OUT_SM = 0, CUT = 0;
+    parameter MERGE = 1, TOURN = 0, IN_SM = 0;
+    localparam QI = IN_SM ? QW + 1 : QW;
     parameter VFILE = "vectors.hex";
     localparam W = N*QW;
-    localparam LAT = OPT ? 2 + CUT : 2 + (N + SEG - 1)/SEG - 1;
+    localparam LAT = OPT == 2 ? 2 : OPT ? 2 + CUT : 2 + (N + SEG - 1)/SEG - 1;
 
     reg clk = 0;
     always #1.515 clk = ~clk;            // 330 MHz
 
-    reg  [W-1:0] llr_mem  [0:MAXV-1];
+    reg  [N*QI-1:0] llr_mem  [0:MAXV-1];
     reg  [W-1:0] exp_mem  [0:MAXV-1];
-    reg  [W-1:0] llr_in;
+    reg  [N*QI-1:0] llr_in;
     wire [W-1:0] extr_out;
     integer nv, i, err, fd, r;
-    reg [W-1:0] a, b;
+    reg [N*QI-1:0] a;
+    reg [W-1:0] b;
 
     generate
-        if (OPT) begin : g_opt
+        if (OPT == 2) begin : g_opt2
+            spc_cn_opt2 #(.N(N), .QW(QW), .OUT_SM(OUT_SM), .MERGE(MERGE), .TOURN(TOURN), .IN_SM(IN_SM))
+                dut (.clk(clk), .llr_in(llr_in), .extr_out(extr_out));
+        end else if (OPT) begin : g_opt
             spc_cn_opt #(.N(N), .QW(QW), .OUT_SM(OUT_SM), .CUT(CUT)) dut (.clk(clk), .llr_in(llr_in), .extr_out(extr_out));
         end else begin : g_base
             spc_cn_baseline #(.N(N), .QW(QW), .SEG(SEG)) dut (.clk(clk), .llr_in(llr_in), .extr_out(extr_out));
@@ -46,7 +52,7 @@ module tb_spc_cn;
             end
             llr_in = (i < nv) ? llr_mem[i] : 0;
         end
-        if (err == 0) $display("PASS: %0d vectors, OPT=%0d OUT_SM=%0d CUT=%0d SEG=%0d, latency=%0d", nv, OPT, OUT_SM, CUT, SEG, LAT);
+        if (err == 0) $display("PASS: %0d vectors, OPT=%0d OUT_SM=%0d CUT=%0d SEG=%0d MERGE=%0d TOURN=%0d IN_SM=%0d, latency=%0d", nv, OPT, OUT_SM, CUT, SEG, MERGE, TOURN, IN_SM, LAT);
         else          $display("FAIL: %0d / %0d mismatches", err, nv);
         $finish;
     end
