@@ -64,13 +64,14 @@ def main():
     ap.add_argument("--frames", type=int, default=20000)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--deltas", default="1,2,3")
+    ap.add_argument("--snrs", default="1,2,3,4,5,6,7,8", help="Eb/N0 points in dB")
     a = ap.parse_args()
     deltas = [int(d) for d in a.deltas.split(",")]
     print(f"single-SPC sweep, N={N}, OFFSET={OFFSET}, {a.frames} frames/point (same channel samples for all decoders)")
     hdr = "  Eb/N0 |  golden BER   FER  | " + " | ".join(f"d={d}: BER     FER   msg-diff" for d in deltas)
     print(hdr)
     rng = random.Random(a.seed)
-    for snr in [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]:
+    for snr in [float(x) for x in a.snrs.split(",")]:
         be = {k: 0 for k in ["g"] + deltas}
         fe = dict(be)
         diff = {d: 0 for d in deltas}
