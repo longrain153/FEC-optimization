@@ -91,12 +91,12 @@ Each vector checks both the extrinsic outputs and that the hard decision without
 
 RTL (2026-12-05): `rtl/spc_cn_baseline.v` PASS on 120,008 golden vectors for SEG = 29/10/8/7/5; synthesized netlists (Nangate45 SEG=8, ASAP7 SEG=15) also match the golden model in gate-level simulation (0 mismatches, ~4,000 cycles each).
 
-Baseline synthesis at 330 MHz (details: `syn/REPORT.md`):
+Baseline synthesis at 330 MHz (details: `syn/REPORT.md`). Parallelism 1024 = 1024 valid data per cycle (337.9 GBd), i.e. ceil(1024/29) = 36 CN instances:
 
-| Library | Pipeline | Comb. delay | Per CN | Power per CN | ×1024 CN |
+| Library | Pipeline | Comb. delay | Per CN | Power per CN | 36 CN (1024 LLR/cycle) |
 |---|---|---|---|---|---|
-| Nangate45 1.1 V | SEG=8 (4 segments, latency 5) | 2.20 ns | 9,276 GE, 7,402 µm², 767 FFs | 5.3–6.1 mW | 9.5 MGE, 5.4–6.2 W |
-| ASAP7 0.7 V RVT TT | SEG=15 (2 segments, latency 3) | 2.32 ns | 8,140 GE, 475 µm², 449 FFs | 0.33–0.42 mW | 8.3 MGE, 0.34–0.43 W |
+| Nangate45 1.1 V | SEG=8 (4 segments, latency 5) | 2.20 ns | 9,276 GE, 7,402 µm², 767 FFs | 5.3–6.1 mW | 334 kGE, 189–219 mW |
+| ASAP7 0.7 V RVT TT | SEG=15 (2 segments, latency 3) | 2.32 ns | 8,140 GE, 475 µm², 449 FFs | 0.33–0.42 mW | 293 kGE, 12–15 mW |
 
 Key finding: in the baseline, the pipeline registers dominate (47% of Nangate45 area, 60–65% of power), because every cut must carry all 145 LLR bits for the `mag[j] > min1` test. Power is from a pre-layout estimator (`syn/power_est.py`, zero-delay, no clock tree; ASAP7 has no wire load), not a sign-off tool.
 
@@ -164,4 +164,4 @@ Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Us
 - 2026-12-04: Reviewed `spc_poc.py`; explained the CN math, the 2-min trick, Wagner-style behaviour, and the offset edge case (flip only if min2 - OFFSET > min1).
 - 2026-12-04: Proposed hardware-friendly structure; verified bit-exact on 300,000 vectors; noted the |-16| = 16 width issue.
 - 2026-12-04: Wrote the English design note (PDF); packaged this handover with the frozen golden model, optimized model and regression test.
-- 2026-12-05: Baseline RTL (`rtl/spc_cn_baseline.v`), bit-exact in RTL and gate-level sim; Yosys synthesis + power estimate at 330 MHz on Nangate45 and ASAP7, ×1024 CN parallelism (`syn/REPORT.md`).
+- 2026-12-05: Baseline RTL (`rtl/spc_cn_baseline.v`), bit-exact in RTL and gate-level sim; Yosys synthesis + power estimate at 330 MHz on Nangate45 and ASAP7, parallelism 1024 data/cycle = 36 CN instances (`syn/REPORT.md`).
