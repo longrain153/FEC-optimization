@@ -1,0 +1,45 @@
+// Testbench: streams vectors (one per clock) through spc_cn_baseline and
+// compares against golden outputs from gen_vectors.py. Prints PASS/FAIL.
+`timescale 1ns/1ps
+module tb_spc_cn;
+    parameter N = 29, QW = 5, SEG = 29;
+    parameter MAXV = 200000;
+    localparam W = N*QW;
+    localparam LAT = 2 + (N + SEG - 1)/SEG - 1;
+
+    reg clk = 0;
+    always #1.515 clk = ~clk;            // 330 MHz
+
+    reg  [W-1:0] llr_mem  [0:MAXV-1];
+    reg  [W-1:0] exp_mem  [0:MAXV-1];
+    reg  [W-1:0] llr_in;
+    wire [W-1:0] extr_out;
+    integer nv, i, err, fd, r;
+    reg [W-1:0] a, b;
+
+    spc_cn_baseline #(.N(N), .QW(QW), .SEG(SEG)) dut (.clk(clk), .llr_in(llr_in), .extr_out(extr_out));
+
+    initial begin
+        fd = $fopen("vectors.hex", "r");
+        nv = 0;
+        while (!$feof(fd) && nv < MAXV) begin
+            r = $fscanf(fd, "%h %h\n", a, b);
+            if (r == 2) begin llr_mem[nv] = a; exp_mem[nv] = b; nv = nv + 1; end
+        end
+        $fclose(fd);
+        err = 0;
+        llr_in = 0;
+        for (i = 0; i < nv + LAT; i = i + 1) begin
+            @(negedge clk);
+            if (i >= LAT && extr_out !== exp_mem[i-LAT]) begin
+                if (err < 5) $display("MISMATCH vec %0d: llr=%h got=%h exp=%h",
+                                      i-LAT, llr_mem[i-LAT], extr_out, exp_mem[i-LAT]);
+                err = err + 1;
+            end
+            llr_in = (i < nv) ? llr_mem[i] : 0;
+        end
+        if (err == 0) $display("PASS: %0d vectors, SEG=%0d, latency=%0d", nv, SEG, LAT);
+        else          $display("FAIL: %0d / %0d mismatches", err, nv);
+        $finish;
+    end
+endmodule

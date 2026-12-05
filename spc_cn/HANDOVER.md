@@ -21,6 +21,9 @@ Owner: Yun Long · Handover date: 2026-12-04 · Status: **Phase 1 done (bit-exac
 | `make_design_note.py` | ReportLab script that builds the PDF | Yes |
 | `HANDOVER.md` | This file | Keep updated |
 | `CLAUDE.md` | Short rules for Claude Code when iterating in this folder | Yes |
+| `rtl/spc_cn_baseline.v` | Baseline RTL: literal translation of golden `spc_soft_decode()` (sequential scan), parameter `SEG` = pipeline cut spacing | Yes |
+| `rtl/tb_spc_cn.v`, `rtl/gen_vectors.py` | Icarus testbench; golden vectors (hex) and power stimuli | Yes |
+| `syn/` | Yosys synthesis, Liberty-based power estimator, results in `syn/REPORT.md` (Chinese) | Yes |
 
 `spc_dec.sv` (the RTL) is **not** in this folder. It lives with the RTL team.
 
@@ -86,6 +89,17 @@ Compressed CN state (`cn_compress`): o1(4) + o2(4) + idx(5) + total_sign(1) + 29
 
 Each vector checks both the extrinsic outputs and that the hard decision without APP saturation equals the saturated one.
 
+RTL (2026-12-05): `rtl/spc_cn_baseline.v` PASS on 120,008 golden vectors for SEG = 29/10/8/7/5; synthesized netlists (Nangate45 SEG=8, ASAP7 SEG=15) also match the golden model in gate-level simulation (0 mismatches, ~4,000 cycles each).
+
+Baseline synthesis at 330 MHz (details: `syn/REPORT.md`):
+
+| Library | Pipeline | Comb. delay | Per CN | Power per CN | ×1024 CN |
+|---|---|---|---|---|---|
+| Nangate45 1.1 V | SEG=8 (4 segments, latency 5) | 2.20 ns | 9,276 GE, 7,402 µm², 767 FFs | 5.3–6.1 mW | 9.5 MGE, 5.4–6.2 W |
+| ASAP7 0.7 V RVT TT | SEG=15 (2 segments, latency 3) | 2.32 ns | 8,140 GE, 475 µm², 449 FFs | 0.33–0.42 mW | 8.3 MGE, 0.34–0.43 W |
+
+Key finding: in the baseline, the pipeline registers dominate (47% of Nangate45 area, 60–65% of power), because every cut must carry all 145 LLR bits for the `mag[j] > min1` test. Power is from a pre-layout estimator (`syn/power_est.py`, zero-delay, no clock tree; ASAP7 has no wire load), not a sign-off tool.
+
 Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Use it to detect unintended changes to the golden model or the channel:
 
 | Eb/N0 [dB] | BER | FER |
@@ -134,7 +148,8 @@ Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Us
 3. **Symmetric-quantization variant** (if Q2 says so): `spc_hw_model_sym.py` + golden variant + BER comparison vs the table in Section 6.
 4. **LLR scaling front end** so OFFSET has a fixed meaning; sweep the scale factor.
 5. **Full LDPC evaluation** of non-bit-exact ideas (single-min with min2 ≈ min1 + δ; partial m2 tracking). A single SPC cannot show their effect; they need the full zip-LDPC decoder BER/FER.
-6. **Area/timing estimates** per option (comparator counts, tree depth after padding to 32) to back the PDF's savings table with synthesis numbers.
+6. **Optimized RTL vs baseline**: write `rtl/spc_cn_opt.v` from `spc_hw_model.py` (tree 2-min, no `mag[j] > min1`, offset hoisting), reuse `syn/run_all.sh` flow, and compare against `syn/REPORT.md`. Expect most pipeline registers to disappear at 330 MHz.
+7. **Area/timing estimates** per option (comparator counts, tree depth after padding to 32) to back the PDF's savings table with synthesis numbers.
 
 ## 10. How to iterate safely
 
@@ -149,3 +164,4 @@ Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Us
 - 2026-12-04: Reviewed `spc_poc.py`; explained the CN math, the 2-min trick, Wagner-style behaviour, and the offset edge case (flip only if min2 - OFFSET > min1).
 - 2026-12-04: Proposed hardware-friendly structure; verified bit-exact on 300,000 vectors; noted the |-16| = 16 width issue.
 - 2026-12-04: Wrote the English design note (PDF); packaged this handover with the frozen golden model, optimized model and regression test.
+- 2026-12-05: Baseline RTL (`rtl/spc_cn_baseline.v`), bit-exact in RTL and gate-level sim; Yosys synthesis + power estimate at 330 MHz on Nangate45 and ASAP7, ×1024 CN parallelism (`syn/REPORT.md`).

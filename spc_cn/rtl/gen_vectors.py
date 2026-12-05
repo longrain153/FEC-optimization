@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Write RTL test vectors from the golden model spc_poc.spc_soft_decode().
+
+Each line: <llr hex> <extr hex>, both N*QW bits packed, edge j at bits [j*QW +: QW]
+(5-bit two's complement). Sets: the directed cases of test_bitexact.py, the three
+random generators, and AWGN-channel frames at several Eb/N0.
+
+    python rtl/gen_vectors.py [out_file] [--per-set 20000] [--seed 0]
+"""
+import argparse
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from spc_poc import N, QW, QMAX, channel, spc_encode, spc_soft_decode  # noqa: E402
+
+LO, HI = -QMAX, QMAX - 1
+MASK = (1 << QW) - 1
+
+
+def pack(vals):
+    w = 0
+    for j, v in enumerate(vals):
+        w |= (v & MASK) << (j * QW)
+    return w
+
+
+def directed():
+    return [
+        [0] * N, [LO] * N, [HI] * N, [LO] * (N - 1) + [5],
+        [7] * 3 + [2] + [9] * 10 + [2] + [9] * (N - 15),
+        [2] + [9] * (N - 2) + [-2], [1] + [6] * (N - 1), [-3] + [8] * (N - 1),
+    ]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out", nargs="?", default="vectors.hex")
+    ap.add_argument("--per-set", type=int, default=20000)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--stim", default=None,
+                    help="power stimulus only: 'uniform' or 'awgn:<EbN0 dB>' (--per-set vectors)")
+    a = ap.parse_args()
+    rng = random.Random(a.seed)
+    if a.stim:
+        vecs = []
+        for _ in range(a.per_set):
+            if a.stim == "uniform":
+                vecs.append([rng.randint(LO, HI) for _ in range(N)])
+            else:
+                cw = spc_encode([rng.randint(0, 1) for _ in range(N - 1)], rng)
+                vecs.append(channel(cw, float(a.stim.split(":")[1]), rng))
+        write(a.out, vecs)
+        return
+    vecs = directed()
+    gens = [
+        lambda: [rng.randint(LO, HI) for _ in range(N)],
+        lambda: [rng.choice([LO, -2, -1, 0, 1, 2, HI]) for _ in range(N)],
+        lambda: [rng.randint(-3, 3) for _ in range(N)],
+    ]
+    for g in gens:
+        vecs += [g() for _ in range(a.per_set)]
+    for snr in (2.0, 4.0, 6.0):
+        for _ in range(a.per_set):
+            cw = spc_encode([rng.randint(0, 1) for _ in range(N - 1)], rng)
+            vecs.append(channel(cw, snr, rng))
+    write(a.out, vecs)
+
+
+def write(out, vecs):
+    hexw = (N * QW + 3) // 4
+    with open(out, "w") as f:
+        for v in vecs:
+            f.write(f"{pack(v):0{hexw}x} {pack(spc_soft_decode(v)):0{hexw}x}\n")
+    print(f"wrote {len(vecs)} vectors to {out}")
+
+
+if __name__ == "__main__":
+    main()
