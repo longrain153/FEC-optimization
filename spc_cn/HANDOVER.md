@@ -23,7 +23,8 @@ Owner: Yun Long · Handover date: 2026-12-04 · Status: **Phase 1 done (bit-exac
 | `CLAUDE.md` | Short rules for Claude Code when iterating in this folder | Yes |
 | `rtl/spc_cn_baseline.v` | Baseline RTL: literal translation of golden `spc_soft_decode()` (sequential scan), parameter `SEG` = pipeline cut spacing | Yes |
 | `rtl/tb_spc_cn.v`, `rtl/gen_vectors.py` | Icarus testbench; golden vectors (hex) and power stimuli | Yes |
-| `syn/` | Yosys synthesis, Liberty-based power estimator, results in `syn/REPORT.md` (Chinese) | Yes |
+| `rtl/spc_cn_opt.v` | Optimized RTL of `spc_hw_model.py`; OUT_SM (sign-magnitude output), CUT (optional pipeline) | Yes |
+| `syn/` | Yosys synthesis, `sta.py` (NLDM STA), `power_est.py` (power); results in `syn/REPORT.md`, `syn/COMPARE_7nm.md` (Chinese) | Yes |
 
 `spc_dec.sv` (the RTL) is **not** in this folder. It lives with the RTL team.
 
@@ -100,6 +101,14 @@ Baseline synthesis at 330 MHz (details: `syn/REPORT.md`). Parallelism 1024 = 102
 
 Timing was re-checked with `syn/sta.py` (NLDM STA with clk->Q, setup, wire load, 10% clock uncertainty); the first-pass cuts chosen from ABC delay (Nangate45 SEG=8, ASAP7 SEG=15) had too little margin / failed at ASAP7 SS. Key finding: in the baseline, the pipeline registers dominate (~50% of Nangate45 area, 63–68% of power), because every cut must carry all 145 LLR bits for the `mag[j] > min1` test. Power is from a pre-layout estimator (`syn/power_est.py`, zero-delay, no clock tree; ASAP7 has no wire load), not a sign-off tool.
 
+Optimized RTL vs baseline, ASAP7 7 nm, 330 MHz, 36 CN (details: `syn/COMPARE_7nm.md`). `rtl/spc_cn_opt.v` implements `spc_hw_model.py`; RTL PASS on 120,008 vectors and gate-level 0 mismatches for OUT_SM = 0/1, CUT = 0/1:
+
+| Version | Pipeline | SS WNS (10% uncert.) | GE per CN | 36 CN GE | 36 CN power |
+|---|---|---|---|---|---|
+| Baseline SEG=10 | 3 segments, latency 4 | +0.015 ns | 9,851 | 355 k | 15.3–18.7 mW |
+| Opt, 2's-complement out (same interface) | none, latency 2 | +0.891 ns | 6,178 (−37%) | 222 k | 9.5–11.9 mW (−36%) |
+| Opt, sign-magnitude out | none, latency 2 | +0.927 ns | 5,472 (−44%) | 197 k | 9.1–10.6 mW (−40~43%) |
+
 Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Use it to detect unintended changes to the golden model or the channel:
 
 | Eb/N0 [dB] | BER | FER |
@@ -148,7 +157,7 @@ Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Us
 3. **Symmetric-quantization variant** (if Q2 says so): `spc_hw_model_sym.py` + golden variant + BER comparison vs the table in Section 6.
 4. **LLR scaling front end** so OFFSET has a fixed meaning; sweep the scale factor.
 5. **Full LDPC evaluation** of non-bit-exact ideas (single-min with min2 ≈ min1 + δ; partial m2 tracking). A single SPC cannot show their effect; they need the full zip-LDPC decoder BER/FER.
-6. **Optimized RTL vs baseline**: write `rtl/spc_cn_opt.v` from `spc_hw_model.py` (tree 2-min, no `mag[j] > min1`, offset hoisting), reuse `syn/run_all.sh` flow, and compare against `syn/REPORT.md`. Expect most pipeline registers to disappear at 330 MHz.
+6. ~~Optimized RTL vs baseline~~ done 2026-12-05 (`syn/COMPARE_7nm.md`). Open: net benefit of sign-magnitude output needs the VN adder in the comparison; a sign-off STA/power run (real PDK, P&R) should replace the in-house estimators.
 7. **Area/timing estimates** per option (comparator counts, tree depth after padding to 32) to back the PDF's savings table with synthesis numbers.
 
 ## 10. How to iterate safely
@@ -164,4 +173,5 @@ Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Us
 - 2026-12-04: Reviewed `spc_poc.py`; explained the CN math, the 2-min trick, Wagner-style behaviour, and the offset edge case (flip only if min2 - OFFSET > min1).
 - 2026-12-04: Proposed hardware-friendly structure; verified bit-exact on 300,000 vectors; noted the |-16| = 16 width issue.
 - 2026-12-04: Wrote the English design note (PDF); packaged this handover with the frozen golden model, optimized model and regression test.
+- 2026-12-05: Optimized RTL `rtl/spc_cn_opt.v`; ASAP7 comparison: no internal pipeline needed, −37% area and −36% power at the same interface.
 - 2026-12-05: Baseline RTL (`rtl/spc_cn_baseline.v`), bit-exact in RTL and gate-level sim; Yosys synthesis + power estimate at 330 MHz on Nangate45 and ASAP7, parallelism 1024 data/cycle = 36 CN instances (`syn/REPORT.md`).

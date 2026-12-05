@@ -14,6 +14,9 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from spc_poc import N, QW, QMAX, channel, spc_encode, spc_soft_decode  # noqa: E402
+from spc_hw_model import cn_compress, cn_expand_signmag  # noqa: E402
+
+SM = False   # --sm: expected output in (sign, magnitude) form, as spc_cn_opt OUT_SM=1
 
 LO, HI = -QMAX, QMAX - 1
 MASK = (1 << QW) - 1
@@ -39,9 +42,13 @@ def main():
     ap.add_argument("out", nargs="?", default="vectors.hex")
     ap.add_argument("--per-set", type=int, default=20000)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--sm", action="store_true",
+                    help="expected column in sign-magnitude form (edge j = {sign, mag[3:0]}) from spc_hw_model")
     ap.add_argument("--stim", default=None,
                     help="power stimulus only: 'uniform' or 'awgn:<EbN0 dB>' (--per-set vectors)")
     a = ap.parse_args()
+    global SM
+    SM = a.sm
     rng = random.Random(a.seed)
     if a.stim:
         vecs = []
@@ -68,11 +75,20 @@ def main():
     write(a.out, vecs)
 
 
+def expected(v):
+    g = spc_soft_decode(v)
+    if not SM:
+        return g
+    sm = cn_expand_signmag(cn_compress(v))
+    assert [-m if s else m for s, m in sm] == g      # same numbers as the golden
+    return [(s << (QW - 1)) | m for s, m in sm]
+
+
 def write(out, vecs):
     hexw = (N * QW + 3) // 4
     with open(out, "w") as f:
         for v in vecs:
-            f.write(f"{pack(v):0{hexw}x} {pack(spc_soft_decode(v)):0{hexw}x}\n")
+            f.write(f"{pack(v):0{hexw}x} {pack(expected(v)):0{hexw}x}\n")
     print(f"wrote {len(vecs)} vectors to {out}")
 
 

@@ -4,8 +4,10 @@
 module tb_spc_cn;
     parameter N = 29, QW = 5, SEG = 29;
     parameter MAXV = 200000;
+    parameter OPT = 0, OUT_SM = 0, CUT = 0;
+    parameter VFILE = "vectors.hex";
     localparam W = N*QW;
-    localparam LAT = 2 + (N + SEG - 1)/SEG - 1;
+    localparam LAT = OPT ? 2 + CUT : 2 + (N + SEG - 1)/SEG - 1;
 
     reg clk = 0;
     always #1.515 clk = ~clk;            // 330 MHz
@@ -17,10 +19,16 @@ module tb_spc_cn;
     integer nv, i, err, fd, r;
     reg [W-1:0] a, b;
 
-    spc_cn_baseline #(.N(N), .QW(QW), .SEG(SEG)) dut (.clk(clk), .llr_in(llr_in), .extr_out(extr_out));
+    generate
+        if (OPT) begin : g_opt
+            spc_cn_opt #(.N(N), .QW(QW), .OUT_SM(OUT_SM), .CUT(CUT)) dut (.clk(clk), .llr_in(llr_in), .extr_out(extr_out));
+        end else begin : g_base
+            spc_cn_baseline #(.N(N), .QW(QW), .SEG(SEG)) dut (.clk(clk), .llr_in(llr_in), .extr_out(extr_out));
+        end
+    endgenerate
 
     initial begin
-        fd = $fopen("vectors.hex", "r");
+        fd = $fopen(VFILE, "r");
         nv = 0;
         while (!$feof(fd) && nv < MAXV) begin
             r = $fscanf(fd, "%h %h\n", a, b);
@@ -38,7 +46,7 @@ module tb_spc_cn;
             end
             llr_in = (i < nv) ? llr_mem[i] : 0;
         end
-        if (err == 0) $display("PASS: %0d vectors, SEG=%0d, latency=%0d", nv, SEG, LAT);
+        if (err == 0) $display("PASS: %0d vectors, OPT=%0d OUT_SM=%0d CUT=%0d SEG=%0d, latency=%0d", nv, OPT, OUT_SM, CUT, SEG, LAT);
         else          $display("FAIL: %0d / %0d mismatches", err, nv);
         $finish;
     end
