@@ -310,8 +310,7 @@ def main():
                "step of negative range; this is usually negligible but should be checked once."))
 
     # ------------------------------------------------------------------ summary + next
-    s.append(Paragraph("5. Summary and next steps", h1))
-    s.append(table([
+    s.append(KeepTogether([Paragraph("5. Summary and next steps", h1), table([
         ["Option", "Bit-exact?", "Needs", "Gates, 36 CNs", "Power, 36 CNs", "vs. baseline (area / power)"],
         ["Baseline", "yes", "-", tot_ge(b), f"{tot_p(b)} mW", "-"],
         ["Tournament (Section 3)", "yes", "nothing (drop-in)", tot_ge(t), f"{tot_p(t)} mW",
@@ -322,7 +321,7 @@ def main():
          f"{pct(b['area'], d2['area'])} / {pct(b['p4'], d2['p4'])}"],
         ["Symmetric quant. + SM I/O (4.1 + 4.3)", "quantizer only", "VN change; RTL owner OK", tot_ge(syio), f"{tot_p(syio)} mW",
          f"{pct(b['area'], syio['area'])} / {pct(b['p4'], syio['p4'])}"],
-    ], [44, 18, 34, 22, 26, 28], hl_rows=(2,)))
+    ], [44, 18, 34, 22, 26, 28], hl_rows=(2,))]))
     s.append(P("<b>Recommendation.</b> Adopt the tournament CN now: it is bit-exact, it keeps the interface, and it "
                "removes the pipeline. Decide on sign-magnitude messages together with symmetric quantization, with "
                "the VN team. Keep the approximate min2 as a candidate until it is tested in the full decoder."))
