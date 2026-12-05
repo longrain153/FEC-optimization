@@ -4,3 +4,5 @@ spc_cn/syn/libs/
 spc_cn/syn/out/
 spc_cn/syn/stim/
 spc_cn/rtl/vectors.hex
+spc_cn/rtl/vectors*.hex
+spc_cn/rtl/vec_*.hex

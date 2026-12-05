@@ -23,6 +23,7 @@ Owner: Yun Long · Handover date: 2026-12-04 · Status: **Phase 1 done (bit-exac
 | `CLAUDE.md` | Short rules for Claude Code when iterating in this folder | Yes |
 | `rtl/spc_cn_baseline.v` | Baseline RTL: literal translation of golden `spc_soft_decode()` (sequential scan), parameter `SEG` = pipeline cut spacing | Yes |
 | `rtl/tb_spc_cn.v`, `rtl/gen_vectors.py` | Icarus testbench; golden vectors (hex) and power stimuli | Yes |
+| `spc_approx_model.py`, `test_approx.py`, `rtl/spc_cn_approx.v` | NON-bit-exact approximate min2 (min1 + DELTA): own golden, own test, RTL | Yes |
 | `rtl/spc_cn_opt2.v` | Further variants: MERGE (2-comparator merge), TOURN (tournament min2), IN_SM (sign-magnitude input), OUT_SM | Yes |
 | `rtl/spc_cn_opt.v` | Optimized RTL of `spc_hw_model.py`; OUT_SM (sign-magnitude output), CUT (optional pipeline) | Yes |
 | `syn/` | Yosys synthesis, `sta.py` (NLDM STA), `power_est.py` (power); results in `syn/REPORT.md`, `syn/COMPARE_7nm.md` (Chinese) | Yes |
@@ -112,6 +113,8 @@ Optimized RTL vs baseline, ASAP7 7 nm, 330 MHz, 36 CN (details: `syn/COMPARE_7nm
 
 Further bit-exact options (`rtl/spc_cn_opt2.v`, details `syn/OPT_SPACE_7nm.md`), ASAP7, same interface as baseline: 2-comparator merge (`merge2`) −6% area vs `spc_cn_opt`; tournament min2 (`tournament_2min`: 1-min tree + min of the 5 direct losers) −12% area / −10% power, cumulative vs baseline −45% area / −42% power, SS WNS +0.258 ns. With sign-magnitude input (6 bit/edge) and output: −56% area / −53% power vs baseline. Both new structures are checked against `tree_2min` in `test_bitexact.py`.
 
+Approximate min2 (NON-bit-exact, min2 = min1 + DELTA; `spc_approx_model.py`, `test_approx.py`, `rtl/spc_cn_approx.v`; details `syn/APPROX_MIN2_7nm.md`): vs the bit-exact tournament version −14% area / −13% power at the same interface, SS WNS back to +0.98 ns; vs baseline −53% / −49%. Single-SPC BER cannot judge it (DELTA ≥ 2 even lowers single-SPC FER, but the min-edge message differs in ~80–90% of frames); needs full zip-LDPC BER/FER with a DELTA sweep.
+
 Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Use it to detect unintended changes to the golden model or the channel:
 
 | Eb/N0 [dB] | BER | FER |
@@ -176,6 +179,7 @@ Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Us
 - 2026-12-04: Reviewed `spc_poc.py`; explained the CN math, the 2-min trick, Wagner-style behaviour, and the offset edge case (flip only if min2 - OFFSET > min1).
 - 2026-12-04: Proposed hardware-friendly structure; verified bit-exact on 300,000 vectors; noted the |-16| = 16 width issue.
 - 2026-12-04: Wrote the English design note (PDF); packaged this handover with the frozen golden model, optimized model and regression test.
+- 2026-12-05: Approximate-min2 variant (model, test, RTL, 7 nm cost); `syn/APPROX_MIN2_7nm.md`.
 - 2026-12-05: Further bit-exact CN options (merge2, tournament min2, SM input) in `rtl/spc_cn_opt2.v`; `syn/OPT_SPACE_7nm.md`.
 - 2026-12-05: Optimized RTL `rtl/spc_cn_opt.v`; ASAP7 comparison: no internal pipeline needed, −37% area and −36% power at the same interface.
 - 2026-12-05: Baseline RTL (`rtl/spc_cn_baseline.v`), bit-exact in RTL and gate-level sim; Yosys synthesis + power estimate at 330 MHz on Nangate45 and ASAP7, parallelism 1024 data/cycle = 36 CN instances (`syn/REPORT.md`).

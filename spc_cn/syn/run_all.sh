@@ -84,3 +84,25 @@ for v in m3 m2 tn tn_insm m2_osm tn_osm tn_insm_osm; do
       --latency 2 --slew 20 --report-json rpt/${n}_$st.json | grep -E "mismatch|TOTAL"
   done
 done
+
+# 8. NON-bit-exact approximate min2 (rtl/spc_cn_approx.v); see APPROX_MIN2_7nm.md
+( cd .. && python3 test_approx.py )
+( cd ../rtl && for d in 2 3; do python3 gen_vectors.py vec_ap$d.hex --approx $d >/dev/null
+    iverilog -g2005 -o /tmp/tb_ap -P tb_spc_cn.OPT=3 -P tb_spc_cn.DELTA=$d -P "tb_spc_cn.VFILE=\"vec_ap$d.hex\"" \
+      tb_spc_cn.v spc_cn_baseline.v spc_cn_opt.v spc_cn_opt2.v spc_cn_approx.v && vvp -n /tmp/tb_ap | grep -E "PASS|FAIL"
+  done )
+for st in uniform awgn:2.0 awgn:4.0 awgn:6.0; do f=${st/:/_}
+  python3 ../rtl/gen_vectors.py stim/ap2_$f.hex --stim $st --per-set 4000 --seed 11 --approx 2 >/dev/null
+  python3 ../rtl/gen_vectors.py stim/ap3_$f.hex --stim $st --per-set 4000 --seed 11 --approx 3 >/dev/null
+  python3 ../rtl/gen_vectors.py stim/ap2_io_$f.hex --stim $st --per-set 4000 --seed 11 --approx 2 --in-sm --sm >/dev/null
+done
+./run_synth_approx.sh libs/asap7_rvt_tt.lib asap7 $PER "d2 2 0 0" "d3 3 0 0" "d2_io 2 1 1"
+for c in "d2 ap2_" "d3 ap3_" "d2_io ap2_io_"; do set -- $c; n=asap7_ap_$1
+  echo "== $n"
+  python3 sta.py --json out/$n.json --lib libs/asap7_rvt_ss.lib --period 3.030 --uncert 0.303 \
+    --report-json rpt/sta_${n}_asap7_rvt_ss_u0.303.json | sed -n 2,3p
+  for st in uniform awgn_2.0 awgn_4.0 awgn_6.0; do
+    python3 power_est.py --json out/$n.json --lib libs/asap7_rvt_tt.lib --vectors stim/$2$st.hex \
+      --latency 2 --slew 20 --report-json rpt/${n}_$st.json | grep -E "mismatch|TOTAL"
+  done
+done

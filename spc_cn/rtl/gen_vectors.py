@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from spc_poc import N, QW, QMAX, channel, spc_encode, spc_soft_decode  # noqa: E402
 from spc_hw_model import cn_compress, cn_expand_signmag  # noqa: E402
 
+APPROX = None  # --approx DELTA: expected from spc_approx_model (NON-bit-exact variant)
 IN_SM = False  # --in-sm: input column as {sign, mag[4:0]} per edge (6 bit), spc_cn_opt2 IN_SM=1
 SM = False   # --sm: expected output in (sign, magnitude) form, as spc_cn_opt OUT_SM=1
 
@@ -45,12 +46,15 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--sm", action="store_true",
                     help="expected column in sign-magnitude form (edge j = {sign, mag[3:0]}) from spc_hw_model")
+    ap.add_argument("--approx", type=int, default=None,
+                    help="expected column from spc_approx_model with this DELTA (rtl/spc_cn_approx.v)")
     ap.add_argument("--in-sm", action="store_true",
                     help="input column as {sign, |LLR| (5 bit)} per edge, 6 bit (spc_cn_opt2 IN_SM=1)")
     ap.add_argument("--stim", default=None,
                     help="power stimulus only: 'uniform' or 'awgn:<EbN0 dB>' (--per-set vectors)")
     a = ap.parse_args()
-    global SM, IN_SM
+    global SM, IN_SM, APPROX
+    APPROX = a.approx
     SM = a.sm
     IN_SM = a.in_sm
     rng = random.Random(a.seed)
@@ -80,6 +84,11 @@ def main():
 
 
 def expected(v):
+    if APPROX is not None:
+        from spc_approx_model import approx_signmag, approx_soft_decode
+        if SM:
+            return [(s << (QW - 1)) | m for s, m in approx_signmag(v, APPROX)]
+        return approx_soft_decode(v, APPROX)
     g = spc_soft_decode(v)
     if not SM:
         return g
