@@ -23,6 +23,7 @@ Owner: Yun Long · Handover date: 2026-12-04 · Status: **Phase 1 done (bit-exac
 | `CLAUDE.md` | Short rules for Claude Code when iterating in this folder | Yes |
 | `rtl/spc_cn_baseline.v` | Baseline RTL: literal translation of golden `spc_soft_decode()` (sequential scan), parameter `SEG` = pipeline cut spacing | Yes |
 | `rtl/tb_spc_cn.v`, `rtl/gen_vectors.py` | Icarus testbench; golden vectors (hex) and power stimuli | Yes |
+| `spc_sym_model.py`, `test_sym.py` | NON-bit-exact symmetric quantization [-15,15]; RTL is `spc_cn_opt2.v` SYM=1 | Yes |
 | `spc_approx_model.py`, `test_approx.py`, `rtl/spc_cn_approx.v` | NON-bit-exact approximate min2 (min1 + DELTA): own golden, own test, RTL | Yes |
 | `rtl/spc_cn_opt2.v` | Further variants: MERGE (2-comparator merge), TOURN (tournament min2), IN_SM (sign-magnitude input), OUT_SM | Yes |
 | `rtl/spc_cn_opt.v` | Optimized RTL of `spc_hw_model.py`; OUT_SM (sign-magnitude output), CUT (optional pipeline) | Yes |
@@ -115,6 +116,8 @@ Further bit-exact options (`rtl/spc_cn_opt2.v`, details `syn/OPT_SPACE_7nm.md`),
 
 Approximate min2 (NON-bit-exact, min2 = min1 + DELTA; `spc_approx_model.py`, `test_approx.py`, `rtl/spc_cn_approx.v`; details `syn/APPROX_MIN2_7nm.md`): vs the bit-exact tournament version −14% area / −13% power at the same interface, SS WNS back to +0.98 ns; vs baseline −53% / −49%. Single-SPC BER cannot judge it (DELTA ≥ 2 even lowers single-SPC FER, but the min-edge message differs in ~80–90% of frames); needs full zip-LDPC BER/FER with a DELTA sweep.
 
+Symmetric quantization [-15, 15] (NON-bit-exact quantizer only; CN algorithm unchanged; `spc_sym_model.py`, `test_sym.py`, `spc_cn_opt2.v` SYM=1; details `syn/SYM_QUANT_7nm.md`): CN area only −1~5%, power flat at 4 dB / −6~11% at 6 dB, because synthesis already exploits that MSB=1 only for 16. Single-SPC BER/FER identical (0 CN output changes). Main value: a sign-magnitude message stays 5 bit (instead of 6). Tournament + SM in/out + SYM: −57% area / −54% power vs baseline.
+
 Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Use it to detect unintended changes to the golden model or the channel:
 
 | Eb/N0 [dB] | BER | FER |
@@ -179,6 +182,7 @@ Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Us
 - 2026-12-04: Reviewed `spc_poc.py`; explained the CN math, the 2-min trick, Wagner-style behaviour, and the offset edge case (flip only if min2 - OFFSET > min1).
 - 2026-12-04: Proposed hardware-friendly structure; verified bit-exact on 300,000 vectors; noted the |-16| = 16 width issue.
 - 2026-12-04: Wrote the English design note (PDF); packaged this handover with the frozen golden model, optimized model and regression test.
+- 2026-12-05: Symmetric-quantization variant (model, test, RTL option, 7 nm cost); `syn/SYM_QUANT_7nm.md`.
 - 2026-12-05: Approximate-min2 variant (model, test, RTL, 7 nm cost); `syn/APPROX_MIN2_7nm.md`.
 - 2026-12-05: Further bit-exact CN options (merge2, tournament min2, SM input) in `rtl/spc_cn_opt2.v`; `syn/OPT_SPACE_7nm.md`.
 - 2026-12-05: Optimized RTL `rtl/spc_cn_opt.v`; ASAP7 comparison: no internal pipeline needed, −37% area and −36% power at the same interface.

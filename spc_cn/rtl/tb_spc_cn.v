@@ -5,8 +5,8 @@ module tb_spc_cn;
     parameter N = 29, QW = 5, SEG = 29;
     parameter MAXV = 200000;
     parameter OPT = 0, OUT_SM = 0, CUT = 0;
-    parameter MERGE = 1, TOURN = 0, IN_SM = 0, DELTA = 2;
-    localparam QI = IN_SM ? QW + 1 : QW;
+    parameter MERGE = 1, TOURN = 0, IN_SM = 0, DELTA = 2, SYM = 0;
+    localparam QI = IN_SM ? (SYM ? QW : QW + 1) : QW;
     parameter VFILE = "vectors.hex";
     localparam W = N*QW;
     localparam LAT = OPT >= 2 ? 2 : OPT ? 2 + CUT : 2 + (N + SEG - 1)/SEG - 1;
@@ -27,7 +27,7 @@ module tb_spc_cn;
             spc_cn_approx #(.N(N), .QW(QW), .DELTA(DELTA), .OUT_SM(OUT_SM), .IN_SM(IN_SM))
                 dut (.clk(clk), .llr_in(llr_in), .extr_out(extr_out));
         end else if (OPT == 2) begin : g_opt2
-            spc_cn_opt2 #(.N(N), .QW(QW), .OUT_SM(OUT_SM), .MERGE(MERGE), .TOURN(TOURN), .IN_SM(IN_SM))
+            spc_cn_opt2 #(.N(N), .QW(QW), .OUT_SM(OUT_SM), .MERGE(MERGE), .TOURN(TOURN), .IN_SM(IN_SM), .SYM(SYM))
                 dut (.clk(clk), .llr_in(llr_in), .extr_out(extr_out));
         end else if (OPT) begin : g_opt
             spc_cn_opt #(.N(N), .QW(QW), .OUT_SM(OUT_SM), .CUT(CUT)) dut (.clk(clk), .llr_in(llr_in), .extr_out(extr_out));

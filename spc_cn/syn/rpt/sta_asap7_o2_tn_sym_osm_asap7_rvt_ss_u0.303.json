@@ -1,0 +1,10 @@
+{
+ "period_ns": 3.03,
+ "uncert_ns": 0.303,
+ "wns_ns": 0.3655174331244466,
+ "arrival_ns": 2.3494843545893365,
+ "setup_ns": 0.011998212286217025,
+ "violating_endpoints": 0,
+ "path_stages": 47,
+ "fmax_mhz": 375.3073907976917
+}

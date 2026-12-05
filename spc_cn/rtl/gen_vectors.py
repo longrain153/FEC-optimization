@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from spc_poc import N, QW, QMAX, channel, spc_encode, spc_soft_decode  # noqa: E402
 from spc_hw_model import cn_compress, cn_expand_signmag  # noqa: E402
 
+SYM = False    # --sym: symmetric alphabet [-15, 15] (spc_sym_model; -16 -> -15), 4-bit magnitude packing
 APPROX = None  # --approx DELTA: expected from spc_approx_model (NON-bit-exact variant)
 IN_SM = False  # --in-sm: input column as {sign, mag[4:0]} per edge (6 bit), spc_cn_opt2 IN_SM=1
 SM = False   # --sm: expected output in (sign, magnitude) form, as spc_cn_opt OUT_SM=1
@@ -46,6 +47,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--sm", action="store_true",
                     help="expected column in sign-magnitude form (edge j = {sign, mag[3:0]}) from spc_hw_model")
+    ap.add_argument("--sym", action="store_true",
+                    help="symmetric alphabet [-15,15] (spc_sym_model); with --in-sm input is {sign, mag[3:0]} (5 bit)")
     ap.add_argument("--approx", type=int, default=None,
                     help="expected column from spc_approx_model with this DELTA (rtl/spc_cn_approx.v)")
     ap.add_argument("--in-sm", action="store_true",
@@ -53,8 +56,9 @@ def main():
     ap.add_argument("--stim", default=None,
                     help="power stimulus only: 'uniform' or 'awgn:<EbN0 dB>' (--per-set vectors)")
     a = ap.parse_args()
-    global SM, IN_SM, APPROX
+    global SM, IN_SM, APPROX, SYM
     APPROX = a.approx
+    SYM = a.sym
     SM = a.sm
     IN_SM = a.in_sm
     rng = random.Random(a.seed)
@@ -100,15 +104,19 @@ def expected(v):
 def pack_in(vals):
     if not IN_SM:
         return pack(vals)
+    mw = QW - 1 if SYM else QW
     w = 0
     for j, v in enumerate(vals):
-        w |= (((1 if v < 0 else 0) << QW) | abs(v)) << (j * (QW + 1))
+        w |= (((1 if v < 0 else 0) << mw) | abs(v)) << (j * (mw + 1))
     return w
 
 
 def write(out, vecs):
+    if SYM:
+        from spc_sym_model import to_sym
+        vecs = [to_sym(v) for v in vecs]
     hexw = (N * QW + 3) // 4
-    hexi = (N * (QW + 1 if IN_SM else QW) + 3) // 4
+    hexi = (N * (QW + 1 if IN_SM and not SYM else QW) + 3) // 4
     with open(out, "w") as f:
         for v in vecs:
             f.write(f"{pack_in(v):0{hexi}x} {pack(expected(v)):0{hexw}x}\n")

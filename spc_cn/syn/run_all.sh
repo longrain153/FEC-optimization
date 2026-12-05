@@ -106,3 +106,28 @@ for c in "d2 ap2_" "d3 ap3_" "d2_io ap2_io_"; do set -- $c; n=asap7_ap_$1
       --latency 2 --slew 20 --report-json rpt/${n}_$st.json | grep -E "mismatch|TOTAL"
   done
 done
+
+# 9. NON-bit-exact symmetric quantization [-15,15] (spc_cn_opt2.v SYM=1); see SYM_QUANT_7nm.md
+( cd .. && python3 test_sym.py )
+( cd ../rtl && python3 gen_vectors.py vec_sym.hex --sym >/dev/null && python3 gen_vectors.py vec_sym_io.hex --sym --in-sm --sm >/dev/null &&
+  for c in "1 1 0 0 vec_sym.hex" "1 1 1 1 vec_sym_io.hex"; do set -- $c
+    iverilog -g2005 -o /tmp/tb_sym -P tb_spc_cn.OPT=2 -P tb_spc_cn.SYM=1 -P tb_spc_cn.MERGE=$1 -P tb_spc_cn.TOURN=$2 \
+      -P tb_spc_cn.IN_SM=$3 -P tb_spc_cn.OUT_SM=$4 -P "tb_spc_cn.VFILE=\"$5\"" \
+      tb_spc_cn.v spc_cn_baseline.v spc_cn_opt.v spc_cn_opt2.v spc_cn_approx.v && vvp -n /tmp/tb_sym | grep -E "PASS|FAIL"
+  done )
+for st in uniform awgn:2.0 awgn:4.0 awgn:6.0; do f=${st/:/_}
+  python3 ../rtl/gen_vectors.py stim/sym_$f.hex --stim $st --per-set 4000 --seed 11 --sym >/dev/null
+  python3 ../rtl/gen_vectors.py stim/sym_sm_$f.hex --stim $st --per-set 4000 --seed 11 --sym --sm >/dev/null
+  python3 ../rtl/gen_vectors.py stim/sym_io_$f.hex --stim $st --per-set 4000 --seed 11 --sym --in-sm --sm >/dev/null
+done
+./run_synth_opt2.sh libs/asap7_rvt_tt.lib asap7 $PER "m3_sym 0 0 0 0 1" "m2_sym 0 1 0 0 1" "tn_sym 0 1 1 0 1" \
+  "tn_sym_osm 1 1 1 0 1" "tn_sym_io 1 1 1 1 1"
+for c in "m3_sym sym_" "m2_sym sym_" "tn_sym sym_" "tn_sym_osm sym_sm_" "tn_sym_io sym_io_"; do set -- $c; n=asap7_o2_$1
+  echo "== $n"
+  python3 sta.py --json out/$n.json --lib libs/asap7_rvt_ss.lib --period 3.030 --uncert 0.303 \
+    --report-json rpt/sta_${n}_asap7_rvt_ss_u0.303.json | sed -n 2,3p
+  for st in uniform awgn_2.0 awgn_4.0 awgn_6.0; do
+    python3 power_est.py --json out/$n.json --lib libs/asap7_rvt_tt.lib --vectors stim/$2$st.hex \
+      --latency 2 --slew 20 --report-json rpt/${n}_$st.json | grep -E "mismatch|TOTAL"
+  done
+done
