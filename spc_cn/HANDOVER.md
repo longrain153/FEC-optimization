@@ -93,12 +93,12 @@ RTL (2026-12-05): `rtl/spc_cn_baseline.v` PASS on 120,008 golden vectors for SEG
 
 Baseline synthesis at 330 MHz (details: `syn/REPORT.md`). Parallelism 1024 = 1024 valid data per cycle (337.9 GBd), i.e. ceil(1024/29) = 36 CN instances:
 
-| Library | Pipeline | Comb. delay | Per CN | Power per CN | 36 CN (1024 LLR/cycle) |
+| Library | Pipeline | Timing (`syn/sta.py`) | Per CN | Power per CN | 36 CN (1024 LLR/cycle) |
 |---|---|---|---|---|---|
-| Nangate45 1.1 V | SEG=8 (4 segments, latency 5) | 2.20 ns | 9,276 GE, 7,402 µm², 767 FFs | 5.3–6.1 mW | 334 kGE, 189–219 mW |
-| ASAP7 0.7 V RVT TT | SEG=15 (2 segments, latency 3) | 2.32 ns | 8,140 GE, 475 µm², 449 FFs | 0.33–0.42 mW | 293 kGE, 12–15 mW |
+| Nangate45 1.1 V (typ only) | SEG=7 (5 segments, latency 6) | WNS +0.235 ns @10% uncert. | 10,455 GE, 8,343 µm², 926 FFs | 6.2–7.0 mW | 376 kGE, 222–253 mW |
+| ASAP7 0.7 V RVT | SEG=10 (3 segments, latency 4) | SS: WNS +0.015 ns @10% uncert. | 9,851 GE, 575 µm², 609 FFs | 0.42–0.52 mW (TT) | 355 kGE, 15–19 mW |
 
-Key finding: in the baseline, the pipeline registers dominate (47% of Nangate45 area, 60–65% of power), because every cut must carry all 145 LLR bits for the `mag[j] > min1` test. Power is from a pre-layout estimator (`syn/power_est.py`, zero-delay, no clock tree; ASAP7 has no wire load), not a sign-off tool.
+Timing was re-checked with `syn/sta.py` (NLDM STA with clk->Q, setup, wire load, 10% clock uncertainty); the first-pass cuts chosen from ABC delay (Nangate45 SEG=8, ASAP7 SEG=15) had too little margin / failed at ASAP7 SS. Key finding: in the baseline, the pipeline registers dominate (~50% of Nangate45 area, 63–68% of power), because every cut must carry all 145 LLR bits for the `mag[j] > min1` test. Power is from a pre-layout estimator (`syn/power_est.py`, zero-delay, no clock tree; ASAP7 has no wire load), not a sign-off tool.
 
 Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Use it to detect unintended changes to the golden model or the channel:
 

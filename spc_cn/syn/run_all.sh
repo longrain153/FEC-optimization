@@ -16,8 +16,16 @@ done
 # 3. synthesis sweep (SEG = scan steps between pipeline cuts)
 ./run_synth.sh libs/ng45.lib        ng45  $PER 29 15 10 8 7
 ./run_synth.sh libs/asap7_rvt_tt.lib asap7 $PER 29 15 10
-# 4. power at the chosen cut (first SEG meeting 330 MHz with margin)
-for cfg in "ng45 8 5 ng45.lib 0.02" "asap7 15 3 asap7_rvt_tt.lib 20"; do
+# 4. STA (NLDM, clk->Q + setup + wire load, 10% clock uncertainty); ASAP7 also at SS
+[ -f libs/asap7_rvt_ss.lib ] || { D=libs/orfs/flow/platforms/asap7/lib/NLDM;
+  python3 merge_liberty.py --exclude 'x1p|xp|^SDF|^ICG' libs/asap7_rvt_ss.lib $D/asap7sc7p5t_{SIMPLE,INVBUF,AO,OA}_RVT_SS_*.lib.gz $D/asap7sc7p5t_SEQ_RVT_SS_*.lib; }
+for c in "ng45 8 ng45" "ng45 7 ng45" "asap7 15 asap7_rvt_tt" "asap7 15 asap7_rvt_ss" "asap7 10 asap7_rvt_ss"; do
+  set -- $c; echo "== STA $1 SEG=$2 $3"
+  python3 sta.py --json out/$1_seg$2.json --lib libs/$3.lib --period 3.030 --uncert 0.303 \
+    --report-json rpt/sta_$1_seg$2_$3_u0.303.json | sed -n 2,3p
+done
+# 5. power at the timing-clean cut
+for cfg in "ng45 7 6 ng45.lib 0.02" "asap7 10 4 asap7_rvt_tt.lib 20"; do
   set -- $cfg
   for st in uniform awgn_2.0 awgn_4.0 awgn_6.0; do
     echo "== $1 SEG=$2 $st"

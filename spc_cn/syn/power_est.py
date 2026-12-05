@@ -206,7 +206,18 @@ class Lib:
                            "cap": float(sg["attrs"].get("capacitance", 0) or 0),
                            "func": sg["attrs"].get("function"),
                            "clock": sg["attrs"].get("clock") == "true",
-                           "ipow": []}
+                           "ipow": [], "timing": []}
+                    for tg_ in sg["groups"]:
+                        if tg_["type"] != "timing":
+                            continue
+                        arc = {"rel": tg_["attrs"].get("related_pin", "").replace('"', ""),
+                               "sense": tg_["attrs"].get("timing_sense", "non_unate"),
+                               "type": tg_["attrs"].get("timing_type", "combinational")}
+                        for tt in tg_["groups"]:
+                            if tt["type"] in ("cell_rise", "cell_fall", "rise_transition", "fall_transition",
+                                              "rise_constraint", "fall_constraint"):
+                                arc[tt["type"]] = _table(tt, templates)
+                        pin["timing"].append(arc)
                     for ip in sg["groups"]:
                         if ip["type"] != "internal_power":
                             continue
