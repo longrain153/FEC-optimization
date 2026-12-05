@@ -27,6 +27,7 @@ Owner: Yun Long · Handover date: 2026-12-04 · Status: **Phase 1 done (bit-exac
 | `spc_approx_model.py`, `test_approx.py`, `rtl/spc_cn_approx.v` | NON-bit-exact approximate min2 (min1 + DELTA): own golden, own test, RTL | Yes |
 | `rtl/spc_cn_opt2.v` | Further variants: MERGE (2-comparator merge), TOURN (tournament min2), IN_SM (sign-magnitude input), OUT_SM | Yes |
 | `rtl/spc_cn_opt.v` | Optimized RTL of `spc_hw_model.py`; OUT_SM (sign-magnitude output), CUT (optional pipeline) | Yes |
+| `report/SPC_CN_Phase1_Report.pdf` | Phase-1 summary (9 pages, simple English): goal, baseline, tournament, interface / delta / symmetric options. Built by `report/make_figures.py` then `report/make_phase1_report.py` (reads `syn/rpt/*.json`) | Regenerate if results change |
 | `syn/` | Yosys synthesis, `sta.py` (NLDM STA), `power_est.py` (power); results in `syn/REPORT.md`, `syn/COMPARE_7nm.md` (Chinese) | Yes |
 
 `spc_dec.sv` (the RTL) is **not** in this folder. It lives with the RTL team.
@@ -183,6 +184,7 @@ Baseline BER/FER reference (`python spc_poc.py`, seed 1, 20000 frames/point). Us
 - 2026-12-04: Proposed hardware-friendly structure; verified bit-exact on 300,000 vectors; noted the |-16| = 16 width issue.
 - 2026-12-04: Wrote the English design note (PDF); packaged this handover with the frozen golden model, optimized model and regression test.
 - 2026-12-05: Symmetric-quantization variant (model, test, RTL option, 7 nm cost); `syn/SYM_QUANT_7nm.md`.
+- 2026-12-05: Phase-1 summary report `report/SPC_CN_Phase1_Report.pdf`.
 - 2026-12-05: Approximate-min2 variant (model, test, RTL, 7 nm cost); `syn/APPROX_MIN2_7nm.md`.
 - 2026-12-05: Further bit-exact CN options (merge2, tournament min2, SM input) in `rtl/spc_cn_opt2.v`; `syn/OPT_SPACE_7nm.md`.
 - 2026-12-05: Optimized RTL `rtl/spc_cn_opt.v`; ASAP7 comparison: no internal pipeline needed, −37% area and −36% power at the same interface.
